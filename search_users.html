@@ -1,0 +1,34 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <h2>Поиск пользователей</h2>
+    
+    <form method="post" style="margin-bottom: 2rem;">
+        {% csrf_token %}
+        <div style="display: flex; gap: 0.5rem;">
+            {{ form.search_query }}
+            <button type="submit" class="btn">Найти</button>
+        </div>
+    </form>
+    
+    {% if search_results %}
+        <h3>Результаты поиска:</h3>
+        <div class="search-results">
+            {% for user in search_results %}
+                <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong>{{ user.phone_number }}</strong>
+                        {% if user.telegram_username %}
+                            <br><span style="color: #666;">@{{ user.telegram_username }}</span>
+                        {% endif %}
+                    </div>
+                    <a href="{% url 'create_chat' user.id %}" class="btn">Написать</a>
+                </div>
+            {% endfor %}
+        </div>
+    {% elif request.method == 'POST' %}
+        <p>Пользователи не найдены</p>
+    {% endif %}
+</div>
+{% endblock %}

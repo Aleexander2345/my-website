@@ -1,0 +1,25 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card" style="max-width: 400px; margin: 0 auto;">
+    <h2 style="text-align: center;">Подтверждение номера</h2>
+    <p style="text-align: center;">Мы отправили SMS с кодом подтверждения на номер:<br><strong>{{ phone_number }}</strong></p>
+    
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+            {{ form.verification_code.label_tag }}
+            {{ form.verification_code }}
+            {% if form.verification_code.errors %}
+                <div class="error">{{ form.verification_code.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <button type="submit" class="btn" style="width: 100%;">Подтвердить</button>
+    </form>
+    
+    <div style="text-align: center; margin-top: 1rem;">
+        <p>Не получили код? <a href="{% url 'register' %}">Попробовать снова</a></p>
+    </div>
+</div>
+{% endblock %}

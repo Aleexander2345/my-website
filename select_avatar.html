@@ -1,0 +1,132 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-user-circle"></i> Выберите аватар мессенджера</h2>
+    </div>
+    
+    <div class="card-body">
+        <p class="page-description">
+            <i class="fas fa-info-circle"></i> Выберите стиль аватара из популярных мессенджеров. 
+            Вы всегда сможете изменить его в настройках профиля.
+        </p>
+
+        <form method="post">
+            {% csrf_token %}
+            
+            <div class="avatar-selection-grid">
+                {% for value, label in form.avatar_choice.field.choices %}
+                    <label class="avatar-option">
+                        <input type="radio" name="avatar_choice" value="{{ value }}" 
+                               {% if forloop.first %}checked{% endif %}>
+                        <div class="avatar-card">
+                            <div class="avatar-preview">
+                                <img src="/static/avatars/{{ value }}.png" alt="{{ label }}" 
+                                     onerror="this.src='/static/avatars/default.png'">
+                            </div>
+                            <div class="avatar-name">
+                                <i class="fas fa-{% if value == 'telegram' %}paper-plane{% elif value == 'whatsapp' %}whatsapp{% elif value == 'viber' %}comment{% elif value == 'signal' %}shield-alt{% elif value == 'discord' %}gamepad{% elif value == 'skype' %}skype{% elif value == 'messenger' %}facebook-messenger{% else %}slack{% endif %}"></i>
+                                {{ label }}
+                            </div>
+                        </div>
+                    </label>
+                {% endfor %}
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-check"></i> Продолжить
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+.avatar-selection-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin: 2rem 0;
+}
+
+.avatar-option {
+    cursor: pointer;
+}
+
+.avatar-option input[type="radio"] {
+    display: none;
+}
+
+.avatar-card {
+    border: 3px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.3s ease;
+    background: var(--surface-color);
+}
+
+.avatar-option input[type="radio"]:checked + .avatar-card {
+    border-color: var(--primary-color);
+    background: var(--card-bg);
+    box-shadow: 0 8px 25px var(--shadow-color);
+    transform: translateY(-5px);
+}
+
+.avatar-preview {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 3px solid var(--border-color);
+}
+
+.avatar-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.form-actions {
+    text-align: center;
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.page-description {
+    color: var(--text-secondary);
+    margin-bottom: 2rem;
+    text-align: center;
+    font-size: 1.1rem;
+}
+
+@media (max-width: 768px) {
+    .avatar-selection-grid {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+    
+    .avatar-card {
+        padding: 1rem;
+    }
+    
+    .avatar-preview {
+        width: 60px;
+        height: 60px;
+    }
+}
+</style>
+{% endblock %}

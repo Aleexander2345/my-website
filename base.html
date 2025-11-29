@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Global Messenger{% endblock %}</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            /* Черно-белая тема по умолчанию */
+            --primary-color: #000000;
+            --primary-light: #333333;
+            --primary-dark: #000000;
+            --secondary-color: #1f2937;
+            --background-color: #0a0a0a;
+            --surface-color: #1a1a1a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --border-color: #2a2a2a;
+            --card-bg: #1a1a1a;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --nav-bg: rgba(26, 26, 26, 0.95);
+            --shadow-color: rgba(0, 0, 0, 0.4);
+        }
+
+        [data-theme="light"] {
+            --primary-color: #000000;
+            --primary-light: #333333;
+            --primary-dark: #000000;
+            --secondary-color: #4b5563;
+            --background-color: #ffffff;
+            --surface-color: #f8f9fa;
+            --text-primary: #000000;
+            --text-secondary: #6b7280;
+            --border-color: #e5e7eb;
+            --card-bg: #ffffff;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #dc2626;
+            --nav-bg: rgba(255, 255, 255, 0.95);
+            --shadow-color: rgba(0, 0, 0, 0.1);
+        }
+
+        [data-theme="system"] {
+            /* Системная тема будет определяться через JavaScript */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--background-color) 0%, var(--surface-color) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        /* Навигационная панель */
+        .navbar {
+            background: var(--nav-bg);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 20px var(--shadow-color);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--text-primary);
+            text-decoration: none;
+        }
+
+        .logo i {
+            font-size: 1.8rem;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .nav-link {
+            color: var(--text-primary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border: 1px solid transparent;
+        }
+
+        .nav-link:hover {
+            background-color: var(--primary-color);
+            color: white;
+            transform: translateY(-2px);
+            border-color: var(--primary-light);
+        }
+
+        .nav-link.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-light);
+        }
+
+        .theme-switcher {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 500;
+        }
+
+        .theme-switcher:hover {
+            background-color: var(--primary-color);
+            color: white;
+            transform: translateY(-2px);
+            border-color: var(--primary-light);
+        }
+
+        .logout-form {
+            display: inline;
+        }
+
+        .logout-btn {
+            background: linear-gradient(135deg, var(--danger-color), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logout-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        /* Основной контейнер */
+        .main-container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        /* Карточки */
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 40px var(--shadow-color);
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 60px var(--shadow-color);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            color: white;
+            padding: 1.5rem;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .card-body {
+            padding: 2rem;
+            background: var(--card-bg);
+        }
+
+        /* Формы */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: var(--surface-color);
+            color: var(--text-primary);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary-light);
+            background: var(--surface-color);
+            box-shadow: 0 0 0 3px rgba(51, 51, 51, 0.2);
+        }
+
+        .form-control::placeholder {
+            color: var(--text-secondary);
+        }
+
+        /* Кнопки */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+            color: white;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #4b5563, #374151);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color), #059669);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger-color), var(--primary-color));
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, var(--warning-color), #d97706);
+            color: white;
+        }
+
+        /* Сообщения */
+        .alert {
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            border-left: 4px solid;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: var(--surface-color);
+            color: var(--text-primary);
+        }
+
+        .alert-success {
+            background: var(--card-bg);
+            border-color: var(--success-color);
+            color: var(--text-primary);
+        }
+
+        [data-theme="light"] .alert-success {
+            background: #d1fae5;
+            border-color: var(--success-color);
+            color: #065f46;
+        }
+
+        .alert-error {
+            background: var(--card-bg);
+            border-color: var(--danger-color);
+            color: var(--text-primary);
+        }
+
+        [data-theme="light"] .alert-error {
+            background: #fee2e2;
+            border-color: var(--danger-color);
+            color: #991b1b;
+        }
+
+        .alert-info {
+            background: var(--card-bg);
+            border-color: #3b82f6;
+            color: var(--text-primary);
+        }
+
+        [data-theme="light"] .alert-info {
+            background: #dbeafe;
+            border-color: #3b82f6;
+            color: #1e40af;
+        }
+
+        /* Контейнер сообщений чата */
+        .messages-container {
+            height: 500px;
+            overflow-y: auto;
+            padding: 1rem;
+            background: var(--surface-color);
+            border-radius: 16px;
+            margin-bottom: 1rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .message {
+            margin-bottom: 1rem;
+            padding: 0.75rem 1rem;
+            border-radius: 18px;
+            max-width: 70%;
+            position: relative;
+            animation: messageAppear 0.3s ease;
+        }
+
+        @keyframes messageAppear {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-own {
+            background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-other {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-sender {
+            font-weight: 600;
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .message-time {
+            font-size: 0.75rem;
+            opacity: 0.7;
+            text-align: right;
+            margin-top: 0.25rem;
+        }
+
+        /* Поиск и результаты */
+        .search-container {
+            position: relative;
+            margin-bottom: 2rem;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 1rem 1rem 1rem 3rem;
+            border: 2px solid var(--border-color);
+            border-radius: 50px;
+            font-size: 1rem;
+            background: var(--surface-color) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236b7280'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E") no-repeat 1rem center;
+            background-size: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(51, 51, 51, 0.2);
+        }
+
+        .user-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.25rem;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin-bottom: 0.75rem;
+            transition: all 0.3s ease;
+            background: var(--card-bg);
+            color: var(--text-primary);
+        }
+
+        .user-card:hover {
+            border-color: var(--primary-light);
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+
+        .user-info {
+            flex-grow: 1;
+        }
+
+        .user-phone {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .user-username {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        /* Контакты */
+        .contact-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 1rem;
+            }
+
+            .nav-container {
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            .nav-links {
+                gap: 0.5rem;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+
+            .main-container {
+                margin: 1rem auto;
+                padding: 0 0.5rem;
+            }
+
+            .card-body {
+                padding: 1.5rem;
+            }
+
+            .message {
+                max-width: 85%;
+            }
+
+            .theme-switcher span {
+                display: none;
+            }
+
+            .theme-switcher {
+                padding: 0.5rem;
+            }
+        }
+
+        /* Утилиты */
+        .text-center {
+            text-align: center;
+        }
+
+        .text-muted {
+            color: var(--text-secondary);
+        }
+
+        .mt-1 { margin-top: 0.5rem; }
+        .mt-2 { margin-top: 1rem; }
+        .mt-3 { margin-top: 1.5rem; }
+        .mt-4 { margin-top: 2rem; }
+
+        .mb-1 { margin-bottom: 0.5rem; }
+        .mb-2 { margin-bottom: 1rem; }
+        .mb-3 { margin-bottom: 1.5rem; }
+        .mb-4 { margin-bottom: 2rem; }
+
+        .w-100 { width: 100%; }
+
+        /* Градиентный текст */
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Специфичные стили для светлой темы */
+        [data-theme="light"] .user-card,
+        [data-theme="light"] .card {
+            background: var(--card-bg);
+            color: var(--text-primary);
+        }
+
+        [data-theme="light"] .form-control {
+            background: var(--surface-color);
+            color: var(--text-primary);
+        }
+
+        [data-theme="light"] .messages-container {
+            background: var(--surface-color);
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body data-theme="dark">
+    <!-- Навигационная панель -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{% url 'home' %}" class="logo">
+                <i class="fas fa-comments"></i>
+                <span class="gradient-text">Global Messenger</span>
+            </a>
+            
+            <div class="nav-links">
+                {% if user.is_authenticated %}
+                    <a href="{% url 'chats' %}" class="nav-link {% if request.resolver_match.url_name == 'chats' %}active{% endif %}">
+                        <i class="fas fa-comment-dots"></i>
+                        Чаты
+                    </a>
+                    <a href="{% url 'archive' %}" class="nav-link {% if request.resolver_match.url_name == 'archive' %}active{% endif %}">
+                        <i class="fas fa-archive"></i>
+                        Архив
+                    </a>
+                    <a href="{% url 'search_users' %}" class="nav-link {% if request.resolver_match.url_name == 'search_users' %}active{% endif %}">
+                        <i class="fas fa-search"></i>
+                        Поиск
+                    </a>
+                    <a href="{% url 'contacts' %}" class="nav-link {% if request.resolver_match.url_name == 'contacts' %}active{% endif %}">
+                        <i class="fas fa-address-book"></i>
+                        Контакты
+                    </a>
+                    <a href="{% url 'create_group' %}" class="nav-link">
+                        <i class="fas fa-users"></i>
+                        Создать группу
+                    </a>
+                    <a href="{% url 'create_channel' %}" class="nav-link">
+                        <i class="fas fa-broadcast-tower"></i>
+                        Создать канал
+                    </a>
+                    <a href="{% url 'public_channels' %}" class="nav-link">
+                        <i class="fas fa-compass"></i>
+                        Открытые каналы
+                    </a>
+                    <a href="{% url 'profile' %}" class="nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+                        <i class="fas fa-user-cog"></i>
+                        Профиль
+                    </a>
+                    
+                    <!-- Переключатель темы -->
+                    <div class="theme-switcher" id="themeSwitcher" title="Сменить тему">
+                        <i class="fas fa-moon" id="themeIcon"></i>
+                        <span id="themeText">Темная</span>
+                    </div>
+                    
+                    <form action="{% url 'logout' %}" method="post" class="logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="logout-btn">
+                            <i class="fas fa-sign-out-alt"></i>
+                            Выйти
+                        </button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'login' %}" class="nav-link">
+                        <i class="fas fa-sign-in-alt"></i>
+                        Войти
+                    </a>
+                    <a href="{% url 'register' %}" class="btn btn-primary">
+                        <i class="fas fa-user-plus"></i>
+                        Регистрация
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <!-- Основной контент -->
+    <main class="main-container">
+        <!-- Сообщения системы -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'success' %}success{% elif message.tags == 'error' %}error{% else %}info{% endif %}">
+                    <i class="fas fa-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Блок контента страницы -->
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <!-- Дополнительные скрипты -->
+    {% block extra_js %}
+    {% endblock %}
+
+    <script>
+        // Система тем
+        class ThemeManager {
+            constructor() {
+                this.themes = ['dark', 'light', 'system'];
+                this.currentTheme = this.getSavedTheme() || 'dark';
+                this.init();
+            }
+
+            init() {
+                this.applyTheme(this.currentTheme);
+                this.setupEventListeners();
+            }
+
+            getSavedTheme() {
+                return localStorage.getItem('preferredTheme');
+            }
+
+            saveTheme(theme) {
+                localStorage.setItem('preferredTheme', theme);
+            }
+
+            applyTheme(theme) {
+                let actualTheme = theme;
+                
+                if (theme === 'system') {
+                    actualTheme = this.getSystemTheme();
+                }
+                
+                document.body.setAttribute('data-theme', actualTheme);
+                this.updateThemeSwitcher(theme);
+                this.saveTheme(theme);
+                
+                // Обновляем мета-тег для темы браузера
+                this.updateMetaTheme(actualTheme);
+            }
+
+            getSystemTheme() {
+                return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+
+            updateMetaTheme(theme) {
+                const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+                const color = theme === 'dark' ? '#0a0a0a' : '#ffffff';
+                if (metaThemeColor) {
+                    metaThemeColor.setAttribute('content', color);
+                }
+            }
+
+            updateThemeSwitcher(theme) {
+                const themeSwitcher = document.getElementById('themeSwitcher');
+                const themeIcon = document.getElementById('themeIcon');
+                const themeText = document.getElementById('themeText');
+                
+                if (themeSwitcher && themeIcon && themeText) {
+                    const themeConfig = {
+                        'dark': { icon: 'fa-moon', text: 'Темная' },
+                        'light': { icon: 'fa-sun', text: 'Светлая' },
+                        'system': { icon: 'fa-desktop', text: 'Системная' }
+                    };
+                    
+                    const config = themeConfig[theme];
+                    themeIcon.className = `fas ${config.icon}`;
+                    themeText.textContent = config.text;
+                }
+            }
+
+            setupEventListeners() {
+                const themeSwitcher = document.getElementById('themeSwitcher');
+                if (themeSwitcher) {
+                    themeSwitcher.addEventListener('click', () => {
+                        const currentIndex = this.themes.indexOf(this.currentTheme);
+                        const nextIndex = (currentIndex + 1) % this.themes.length;
+                        this.currentTheme = this.themes[nextIndex];
+                        this.applyTheme(this.currentTheme);
+                    });
+                }
+
+                // Слушаем изменения системной темы
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+                    if (this.currentTheme === 'system') {
+                        this.applyTheme('system');
+                    }
+                });
+            }
+        }
+
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            // Инициализация менеджера тем
+            new ThemeManager();
+
+            // Автоматическое скрытие сообщений через 5 секунд
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.opacity = '0';
+                    alert.style.transform = 'translateY(-10px)';
+                    setTimeout(() => alert.remove(), 300);
+                }, 5000);
+            });
+
+            // Плавная прокрутка для контейнера сообщений
+            const messagesContainer = document.querySelector('.messages-container');
+            if (messagesContainer) {
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }
+
+            // Подтверждение удаления контактов
+            const deleteButtons = document.querySelectorAll('.delete-contact');
+            deleteButtons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    if (!confirm('Вы уверены, что хотите удалить этот контакт?')) {
+                        e.preventDefault();
+                    }
+                });
+            });
+
+            // Улучшенная обработка форм
+            const forms = document.querySelectorAll('form');
+            forms.forEach(form => {
+                form.addEventListener('submit', function(e) {
+                    const submitBtn = this.querySelector('button[type="submit"]');
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Загрузка...';
+                    }
+                });
+            });
+        });
+
+        // Функция для обновления сообщений в реальном времени
+        function updateChatMessages(chatId) {
+            fetch(`/api/chat/${chatId}/messages/`)
+                .then(response => response.json())
+                .then(data => {
+                    const messagesDiv = document.getElementById('chat-messages');
+                    if (messagesDiv) {
+                        messagesDiv.innerHTML = '';
+                        
+                        data.messages.forEach(message => {
+                            const messageDiv = document.createElement('div');
+                            messageDiv.className = `message ${message.is_own ? 'message-own' : 'message-other'}`;
+                            messageDiv.innerHTML = `
+                                ${!message.is_own ? `<div class="message-sender">${message.sender}</div>` : ''}
+                                <div>${message.text}</div>
+                                <div class="message-time">${message.timestamp}</div>
+                            `;
+                            messagesDiv.appendChild(messageDiv);
+                        });
+                        
+                        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                    }
+                })
+                .catch(error => console.error('Ошибка загрузки сообщений:', error));
+        }
+    </script>
+</body>
+</html>

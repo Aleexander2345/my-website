@@ -1,0 +1,250 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-archive"></i> Архив чатов</h2>
+    </div>
+    
+    <div class="card-body">
+        <div class="archive-actions">
+            <button class="btn btn-success" id="restoreSelected">
+                <i class="fas fa-undo"></i> Восстановить выбранные
+            </button>
+            <button class="btn btn-danger" id="deleteSelected">
+                <i class="fas fa-trash"></i> Удалить выбранные
+            </button>
+            <a href="{% url 'restore_recently_deleted' %}" class="btn btn-warning" id="restoreRecent">
+                <i class="fas fa-history"></i> Восстановить недавно удаленные
+            </a>
+        </div>
+
+        {% if archived_chats %}
+            <form method="post" action="{% url 'restore_multiple_chats' %}" id="archiveForm">
+                {% csrf_token %}
+                <div class="chats-list">
+                    {% for chat_data in archived_chats %}
+                        <div class="chat-card archived-chat">
+                            <input type="checkbox" class="chat-checkbox" name="chat_ids" value="{{ chat_data.chat.id }}">
+                            
+                            <div class="chat-avatar">
+                                {% if chat_data.avatar_url %}
+                                    <img src="{{ chat_data.avatar_url }}" alt="{{ chat_data.display_name }}">
+                                {% else %}
+                                    <div class="avatar-fallback">
+                                        <i class="fas fa-archive"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="chat-info">
+                                <div class="chat-name">
+                                    <strong>{{ chat_data.display_name }}</strong>
+                                    <span class="chat-type-badge {{ chat_data.chat.chat_type }}-badge">
+                                        {% if chat_data.chat.chat_type == 'channel' %}
+                                            <i class="fas fa-broadcast-tower"></i> Канал
+                                        {% elif chat_data.chat.chat_type == 'group' %}
+                                            <i class="fas fa-users"></i> Группа
+                                        {% else %}
+                                            <i class="fas fa-user"></i> Чат
+                                        {% endif %}
+                                    </span>
+                                </div>
+                                
+                                {% if chat_data.last_message %}
+                                    <div class="last-message">
+                                        {% if chat_data.last_message.sender == user %}
+                                            <span class="you-label">Вы:</span>
+                                        {% endif %}
+                                        {{ chat_data.last_message.text|truncatechars:40 }}
+                                    </div>
+                                {% else %}
+                                    <div class="last-message">Нет сообщений</div>
+                                {% endif %}
+                                
+                                <div class="archived-info">
+                                    <i class="fas fa-clock"></i>
+                                    Архивирован {{ chat_data.chat.archived_at|timesince }} назад
+                                </div>
+                            </div>
+                            
+                            <div class="chat-actions">
+                                <a href="{% url 'toggle_chat_archive' chat_data.chat.id %}" class="btn btn-sm btn-success">
+                                    <i class="fas fa-undo"></i> Восстановить
+                                </a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </form>
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-archive"></i>
+                <h3>Архив пуст</h3>
+                <p>Чат будет перемещен сюда при архивации</p>
+                <a href="{% url 'chats' %}" class="btn btn-primary">
+                    <i class="fas fa-arrow-left"></i> Вернуться к чатам
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.archive-actions {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    background: var(--surface-color);
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    flex-wrap: wrap;
+}
+
+.archived-chat {
+    opacity: 0.8;
+    border-left: 4px solid var(--warning-color);
+    background: var(--surface-color);
+}
+
+.archived-chat:hover {
+    opacity: 1;
+}
+
+.chat-checkbox {
+    margin-right: 1rem;
+    transform: scale(1.2);
+}
+
+.chat-type-badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    margin-left: 0.5rem;
+}
+
+.channel-badge {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+}
+
+.group-badge {
+    background: linear-gradient(135deg, #f093fb, #f5576c);
+    color: white;
+}
+
+.direct-badge {
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    color: white;
+}
+
+.archived-info {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.chat-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-sm {
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-secondary);
+}
+
+.empty-state i {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+
+.empty-state p {
+    margin-bottom: 2rem;
+}
+
+@media (max-width: 768px) {
+    .archive-actions {
+        flex-direction: column;
+    }
+    
+    .archive-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .chat-card {
+        padding: 1rem;
+    }
+    
+    .chat-actions {
+        flex-direction: column;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const restoreBtn = document.getElementById('restoreSelected');
+    const deleteBtn = document.getElementById('deleteSelected');
+    const archiveForm = document.getElementById('archiveForm');
+    const checkboxes = document.querySelectorAll('.chat-checkbox');
+    
+    // Восстановление выбранных
+    restoreBtn.addEventListener('click', function() {
+        const selectedChats = Array.from(checkboxes).filter(cb => cb.checked);
+        if (selectedChats.length === 0) {
+            alert('Выберите чаты для восстановления');
+            return;
+        }
+        archiveForm.action = "{% url 'restore_multiple_chats' %}";
+        archiveForm.submit();
+    });
+    
+    // Удаление выбранных
+    deleteBtn.addEventListener('click', function() {
+        const selectedChats = Array.from(checkboxes).filter(cb => cb.checked);
+        if (selectedChats.length === 0) {
+            alert('Выберите чаты для удаления');
+            return;
+        }
+        
+        if (confirm(`Вы уверены, что хотите удалить ${selectedChats.length} чат(ов)? Вы сможете восстановить их в течение 10 секунд.`)) {
+            archiveForm.action = "{% url 'delete_multiple_chats' %}";
+            archiveForm.submit();
+        }
+    });
+    
+    // Выделение всех
+    const selectAll = document.createElement('button');
+    selectAll.type = 'button';
+    selectAll.className = 'btn btn-secondary btn-sm';
+    selectAll.innerHTML = '<i class="fas fa-check-double"></i> Выделить все';
+    selectAll.style.marginLeft = 'auto';
+    
+    selectAll.addEventListener('click', function() {
+        const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+        checkboxes.forEach(cb => cb.checked = !allChecked);
+    });
+    
+    document.querySelector('.archive-actions').appendChild(selectAll);
+});
+</script>
+{% endblock %}

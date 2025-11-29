@@ -1,0 +1,182 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-address-book"></i> Мои контакты</h2>
+    </div>
+    
+    <div class="card-body">
+        <p class="page-description">
+            <i class="fas fa-info-circle"></i> Здесь вы можете изменить отображаемые имена для ваших контактов.
+            Эти изменения видны только вам и будут отображаться в чатах.
+        </p>
+
+        {% if contacts %}
+            <div class="contacts-list">
+                {% for contact in contacts %}
+                    <div class="contact-card">
+                        <div class="contact-info">
+                            <div class="contact-name">
+                                <i class="fas fa-user"></i> 
+                                <strong>{{ contact.name }}</strong>
+                            </div>
+                            <div class="contact-detail">
+                                <i class="fas fa-phone"></i> {{ contact.contact.phone_number }}
+                            </div>
+                            {% if contact.contact.telegram_username %}
+                                <div class="contact-detail">
+                                    <i class="fas fa-at"></i> @{{ contact.contact.telegram_username }}
+                                </div>
+                            {% endif %}
+                            <div class="contact-detail">
+                                <i class="fas fa-fingerprint"></i> ID: {{ contact.contact.user_id }}
+                            </div>
+                        </div>
+                        
+                        <div class="contact-actions">
+                            <form method="post" class="contact-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="contact_id" value="{{ contact.id }}">
+                                <input type="text" 
+                                       name="contact_name" 
+                                       value="{{ contact.name }}" 
+                                       class="form-control contact-input" 
+                                       placeholder="Имя контакта"
+                                       required>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save"></i> Сохранить
+                                </button>
+                            </form>
+                            
+                            <form method="post" class="delete-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="delete_contact" value="{{ contact.id }}">
+                                <button type="submit" class="btn btn-danger delete-contact" title="Удалить контакт">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-users"></i>
+                <h3>Контакты не найдены</h3>
+                <p>Начните общение с кем-нибудь, и контакты появятся здесь автоматически.</p>
+                <a href="{% url 'search_users' %}" class="btn btn-primary">
+                    <i class="fas fa-search"></i> Найти пользователей
+                </a>
+            </div>
+        {% endif %}
+
+        <div class="actions-section">
+            <a href="{% url 'profile' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Назад к профилю
+            </a>
+            <a href="{% url 'search_users' %}" class="btn btn-primary">
+                <i class="fas fa-search"></i> Найти новых пользователей
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+.page-description {
+    color: var(--text-secondary);
+    margin-bottom: 2rem;
+}
+
+.contacts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.contact-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.25rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    transition: all 0.3s ease;
+}
+
+.contact-card:hover {
+    border-color: var(--primary-light);
+    box-shadow: 0 4px 12px var(--shadow-color);
+}
+
+.contact-info {
+    flex-grow: 1;
+}
+
+.contact-name {
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+    color: var(--text-primary);
+}
+
+.contact-name i {
+    color: var(--primary-light);
+    margin-right: 0.5rem;
+}
+
+.contact-detail {
+    color: var(--text-secondary);
+    margin-bottom: 0.25rem;
+}
+
+.contact-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.contact-form {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.contact-input {
+    width: 150px;
+}
+
+.delete-form {
+    display: inline;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-secondary);
+}
+
+.empty-state i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+
+.empty-state p {
+    margin-bottom: 2rem;
+}
+
+.actions-section {
+    margin-top: 2rem;
+    text-align: center;
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,1387 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="chat-container">
+    <div class="chat-header">
+        <div class="chat-info">
+            <a href="{% url 'chats' %}" class="back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <div class="user-avatar">
+                {% if chat_avatar_url %}
+                    <img src="{{ chat_avatar_url }}" alt="{{ display_name }}" 
+                         onerror="this.src='/static/images/default_avatar.png'">
+                {% else %}
+                    <div class="avatar-fallback">
+                        <i class="fas fa-user"></i>
+                    </div>
+                {% endif %}
+            </div>
+            <div class="chat-details">
+                <h3>{{ display_name }}</h3>
+                {% if other_user %}
+                    <span class="user-status" id="userStatus">
+                        {% if other_user.is_online %}
+                            <span class="status-online">🟢 онлайн</span>
+                        {% else %}
+                            <span class="status-offline">⚫ был(а) {{ other_user.last_seen|timesince }} назад</span>
+                        {% endif %}
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="chat-actions">
+            {% if other_user %}
+            <button class="btn-icon" id="userInfoBtn" title="Информация о пользователе">
+                <i class="fas fa-info-circle"></i>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="messages-area">
+        <div class="messages-container" id="messagesContainer">
+            {% for message in messages %}
+                <div class="message {% if message.sender == user %}message-outgoing{% else %}message-incoming{% endif %}" data-message-id="{{ message.id }}">
+                    {% if message.sender != user %}
+                        <div class="message-avatar">
+                            {% if message.sender.get_avatar_url %}
+                                <img src="{{ message.sender.get_avatar_url }}" alt="{{ message.sender.get_display_name }}" 
+                                     onerror="this.src='/static/images/default_avatar.png'">
+                            {% else %}
+                                <div class="avatar-fallback-small">
+                                    <i class="fas fa-user"></i>
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                    <div class="message-content">
+                        {% if message.sender != user %}
+                            <div class="message-sender">{{ display_name }}</div>
+                        {% endif %}
+                        <div class="message-bubble">
+                            {% if message.file %}
+                                <div class="file-message">
+                                    {% if message.file_type == 'image' %}
+                                        <div class="file-preview image-preview">
+                                            <img src="{{ message.file.url }}" alt="Изображение" onclick="openFileModal('{{ message.file.url }}')">
+                                            <div class="file-info">
+                                                <i class="fas fa-image"></i>
+                                                <span>Изображение</span>
+                                            </div>
+                                        </div>
+                                    {% elif message.file_type == 'video' %}
+                                        <div class="file-preview video-preview">
+                                            <video controls>
+                                                <source src="{{ message.file.url }}" type="video/mp4">
+                                                Ваш браузер не поддерживает видео.
+                                            </video>
+                                            <div class="file-info">
+                                                <i class="fas fa-video"></i>
+                                                <span>Видео</span>
+                                            </div>
+                                        </div>
+                                    {% elif message.file_type == 'audio' %}
+                                        <div class="file-preview audio-preview">
+                                            <audio controls>
+                                                <source src="{{ message.file.url }}" type="audio/mpeg">
+                                                Ваш браузер не поддерживает аудио.
+                                            </audio>
+                                            <div class="file-info">
+                                                <i class="fas fa-music"></i>
+                                                <span>Аудио</span>
+                                            </div>
+                                        </div>
+                                    {% else %}
+                                        <div class="file-preview file-preview">
+                                            <div class="file-icon">
+                                                <i class="fas fa-file"></i>
+                                            </div>
+                                            <div class="file-details">
+                                                <div class="file-name">{{ message.get_file_name }}</div>
+                                                <a href="{{ message.file.url }}" download class="download-btn">
+                                                    <i class="fas fa-download"></i> Скачать
+                                                </a>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                            {% if message.text %}
+                                <div class="message-text">{{ message.text }}</div>
+                            {% endif %}
+                            <div class="message-time">
+                                {{ message.timestamp|date:"H:i" }}
+                                {% if message.sender == user %}
+                                    <i class="fas fa-check-double read-status"></i>
+                                {% endif %}
+                                {% if message.is_edited %}
+                                    <span class="edited-label">(ред.)</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="no-messages">
+                    <i class="fas fa-comments"></i>
+                    <p>Начните общение — отправьте первое сообщение!</p>
+                </div>
+            {% endfor %}
+        </div>
+        <div id="typingIndicator" style="display: none; padding: 10px; color: #666; font-style: italic; margin-left: 60px;"></div>
+    </div>
+
+    <div class="message-input-container">
+        <form method="post" class="message-form" id="messageForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="input-group">
+                <button type="button" class="btn-attach" id="attachBtn" title="Прикрепить файл">
+                    <i class="fas fa-paperclip"></i>
+                </button>
+                {{ form.file }}
+                <input type="text" name="text" class="message-input" id="id_text" placeholder="Введите сообщение..." autocomplete="off">
+                <button type="submit" class="btn-send" title="Отправить сообщение">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+            <div class="file-preview-area" id="filePreviewArea" style="display: none;">
+                <div class="file-preview-item">
+                    <span class="file-name" id="fileName"></span>
+                    <button type="button" class="remove-file-btn" id="removeFileBtn">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="userInfoModal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Информация о пользователе</h3>
+            <button class="close-btn" id="closeUserInfoModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            {% if other_user %}
+            <div class="user-info-content">
+                <div class="user-avatar-large">
+                    {% if other_user.get_avatar_url %}
+                        <img src="{{ other_user.get_avatar_url }}" alt="{{ other_user.get_display_name }}" 
+                             onerror="this.src='/static/images/default_avatar.png'">
+                    {% else %}
+                        <div class="avatar-fallback-large">
+                            <i class="fas fa-user"></i>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="user-details">
+                    <h4>{{ other_user.get_display_name }}</h4>
+                    <div class="user-info-item">
+                        <label>ID:</label>
+                        <span>{{ other_user.user_id }}</span>
+                    </div>
+                    <div class="user-info-item">
+                        <label>Телефон:</label>
+                        <span>{{ other_user.get_visible_phone_number }}</span>
+                    </div>
+                    {% if other_user.telegram_username %}
+                    <div class="user-info-item">
+                        <label>Telegram:</label>
+                        <span>@{{ other_user.telegram_username }}</span>
+                    </div>
+                    {% endif %}
+                    {% if other_user.bio %}
+                    <div class="user-info-item">
+                        <label>О себе:</label>
+                        <span>{{ other_user.bio }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="user-info-item">
+                        <label>Статус:</label>
+                        <span class="{% if other_user.is_online %}status-online{% else %}status-offline{% endif %}" id="modalUserStatus">
+                            {% if other_user.is_online %}🟢 онлайн{% else %}⚫ был(а) {{ other_user.last_seen|timesince }} назад{% endif %}
+                        </span>
+                    </div>
+                    <div class="user-info-item">
+                        <label>Обмен файлами:</label>
+                        <span>{% if other_user.allow_file_sharing %}Разрешен{% else %}Запрещен{% endif %}</span>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="fileModal" style="display: none;">
+    <div class="modal-content file-modal">
+        <div class="modal-header">
+            <button class="close-btn" id="closeFileModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <img id="modalImage" src="" alt="" style="max-width: 100%; max-height: 80vh;">
+        </div>
+    </div>
+</div>
+
+<style>
+.chat-container {
+    display: flex;
+    flex-direction: column;
+    height: 80vh;
+    background: var(--card-bg);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px var(--shadow-color);
+}
+
+.chat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    background: var(--surface-color);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.chat-info {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.back-btn {
+    color: var(--text-primary);
+    text-decoration: none;
+    padding: 0.5rem;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+}
+
+.back-btn:hover {
+    background: var(--primary-color);
+    color: white;
+}
+
+.user-avatar {
+    width: 45px;
+    height: 45px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid var(--primary-light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-color);
+}
+
+.user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+    color: white;
+    font-size: 1.2rem;
+}
+
+.chat-details h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.user-status {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.status-online {
+    color: var(--success-color);
+    font-weight: 500;
+}
+
+.status-offline {
+    color: var(--text-secondary);
+}
+
+.btn-icon {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    padding: 0.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+}
+
+.btn-icon:hover {
+    background: var(--primary-color);
+    color: white;
+}
+
+.messages-area {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    background: var(--card-bg);
+}
+
+.messages-container {
+    height: calc(100% - 40px);
+    overflow-y: auto;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    scroll-behavior: smooth;
+}
+
+.message {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    max-width: 70%;
+    animation: messageAppear 0.3s ease-out;
+}
+
+@keyframes messageAppear {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.message-incoming {
+    align-self: flex-start;
+}
+
+.message-outgoing {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+}
+
+.message-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.message-sender {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-bottom: 0.25rem;
+    margin-left: 0.75rem;
+    font-weight: 500;
+}
+
+.message-bubble {
+    padding: 0.75rem 1rem;
+    border-radius: 18px;
+    position: relative;
+    word-wrap: break-word;
+    max-width: 100%;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.message-incoming .message-bubble {
+    background: var(--surface-color);
+    border-bottom-left-radius: 6px;
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+}
+
+.message-outgoing .message-bubble {
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+    color: white;
+    border-bottom-right-radius: 6px;
+}
+
+.message-text {
+    margin-bottom: 0.25rem;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.message-time {
+    font-size: 0.7rem;
+    opacity: 0.8;
+    text-align: right;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+
+.read-status {
+    font-size: 0.6rem;
+}
+
+.no-messages {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+
+.no-messages i {
+    font-size: 4rem;
+    margin-bottom: 1.5rem;
+    opacity: 0.3;
+    color: var(--text-secondary);
+}
+
+.no-messages p {
+    margin: 0;
+    font-size: 1.1rem;
+    color: var(--text-secondary);
+}
+
+.message-input-container {
+    padding: 1.5rem;
+    background: var(--surface-color);
+    border-top: 1px solid var(--border-color);
+}
+
+.input-group {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--card-bg);
+    border: 2px solid var(--border-color);
+    border-radius: 25px;
+    padding: 0.5rem 1rem;
+    transition: all 0.3s ease;
+}
+
+.input-group:focus-within {
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.btn-attach, .btn-send {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    padding: 0.5rem;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+}
+
+.btn-attach:hover {
+    background: var(--surface-color);
+    color: var(--text-primary);
+}
+
+.btn-send {
+    background: var(--primary-color);
+    color: white;
+}
+
+.btn-send:hover {
+    background: var(--primary-light);
+    transform: scale(1.05);
+}
+
+.btn-send:disabled {
+    background: var(--text-secondary);
+    cursor: not-allowed;
+    transform: none;
+}
+
+.message-input {
+    flex: 1;
+    border: none;
+    background: none;
+    color: var(--text-primary);
+    font-size: 1rem;
+    padding: 0.5rem 0;
+    outline: none;
+    font-family: inherit;
+    resize: none;
+    min-height: 20px;
+    max-height: 120px;
+}
+
+.message-input::placeholder {
+    color: var(--text-secondary);
+}
+
+.file-message {
+    margin-bottom: 0.5rem;
+}
+
+.file-preview {
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+}
+
+.image-preview img {
+    width: 100%;
+    max-width: 300px;
+    height: auto;
+    cursor: pointer;
+    transition: transform 0.3s ease;
+}
+
+.image-preview img:hover {
+    transform: scale(1.02);
+}
+
+.video-preview video {
+    width: 100%;
+    max-width: 300px;
+    height: auto;
+}
+
+.audio-preview audio {
+    width: 100%;
+    max-width: 300px;
+}
+
+.file-preview {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    gap: 1rem;
+}
+
+.file-icon {
+    font-size: 2rem;
+    color: var(--primary-color);
+}
+
+.file-details {
+    flex: 1;
+}
+
+.file-name {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    word-break: break-word;
+}
+
+.download-btn {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.download-btn:hover {
+    text-decoration: underline;
+}
+
+.file-info {
+    padding: 0.5rem;
+    background: rgba(0,0,0,0.1);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.file-preview-area {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--surface-color);
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+
+.file-preview-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.remove-file-btn {
+    background: none;
+    border: none;
+    color: var(--danger-color);
+    cursor: pointer;
+    padding: 0.25rem;
+}
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-content {
+    background: var(--card-bg);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 500px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.file-modal {
+    max-width: 90%;
+    max-height: 90vh;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.close-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 0.5rem;
+    border-radius: 8px;
+}
+
+.close-btn:hover {
+    background: var(--primary-color);
+    color: white;
+}
+
+.user-info-content {
+    text-align: center;
+}
+
+.user-details {
+    text-align: left;
+}
+
+.user-info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.user-info-item:last-child {
+    border-bottom: none;
+}
+
+.user-info-item label {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.user-info-item span {
+    color: var(--text-secondary);
+}
+
+.edited-label {
+    font-size: 0.7rem;
+    opacity: 0.7;
+    margin-left: 0.25rem;
+}
+
+.message-avatar {
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 2px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-color);
+}
+
+.message-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-fallback-small {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+    color: white;
+    font-size: 0.9rem;
+}
+
+.user-avatar-large {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 3px solid var(--primary-light);
+    margin: 0 auto 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-color);
+}
+
+.user-avatar-large img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-fallback-large {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+    color: white;
+    font-size: 2.5rem;
+}
+
+@media (max-width: 768px) {
+    .chat-container {
+        height: 100vh;
+        border-radius: 0;
+    }
+    
+    .message {
+        max-width: 85%;
+    }
+    
+    .chat-header {
+        padding: 1rem;
+    }
+    
+    .message-input-container {
+        padding: 1rem;
+    }
+    
+    .messages-container {
+        padding: 1rem;
+    }
+}
+
+.messages-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.messages-container::-webkit-scrollbar-track {
+    background: var(--surface-color);
+    border-radius: 3px;
+}
+
+.messages-container::-webkit-scrollbar-thumb {
+    background: var(--primary-color);
+    border-radius: 3px;
+}
+
+.messages-container::-webkit-scrollbar-thumb:hover {
+    background: var(--primary-light);
+}
+
+/* Стили для уведомлений */
+.notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10000;
+    min-width: 300px;
+    max-width: 500px;
+    padding: 1rem;
+    border-radius: 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 4px 12px var(--shadow-color);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    animation: slideIn 0.3s ease;
+}
+
+.notification.error {
+    background: #f8d7da;
+    border-color: #f5c6cb;
+    color: #721c24;
+}
+
+.notification.success {
+    background: #d1edff;
+    border-color: #b8daff;
+    color: #004085;
+}
+
+.notification.info {
+    background: #fff3cd;
+    border-color: #ffeaa7;
+    color: #856404;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* Кнопка переподключения */
+.reconnect-btn {
+    position: fixed;
+    bottom: 100px;
+    right: 20px;
+    z-index: 1000;
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px var(--shadow-color);
+    transition: all 0.3s ease;
+}
+
+.reconnect-btn:hover {
+    background: var(--primary-light);
+    transform: scale(1.1);
+}
+
+.reconnect-btn.visible {
+    display: flex;
+}
+</style>
+
+<script>
+class WebSocketManager {
+    constructor(chatId) {
+        this.chatId = chatId;
+        this.socket = null;
+        this.reconnectAttempts = 0;
+        this.maxReconnectAttempts = 5;
+        this.typingTimeout = null;
+        this.isConnected = false;
+        this.pendingMessages = [];
+        this.reconnectInterval = null;
+    }
+
+    connect() {
+        try {
+            // Закрываем предыдущее соединение если есть
+            if (this.socket) {
+                this.socket.close();
+            }
+
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            this.socket = new WebSocket(
+                `${protocol}//${window.location.host}/ws/chat/${this.chatId}/`
+            );
+
+            this.socket.onopen = () => {
+                console.log('WebSocket connected successfully');
+                this.isConnected = true;
+                this.reconnectAttempts = 0;
+                this.hideReconnectButton();
+                this.showNotification('Соединение установлено', 'success');
+                
+                // Отправляем все ожидающие сообщения
+                this.sendPendingMessages();
+            };
+
+            this.socket.onmessage = (e) => {
+                try {
+                    const data = JSON.parse(e.data);
+                    this.handleMessage(data);
+                } catch (error) {
+                    console.error('Error parsing message:', error);
+                }
+            };
+
+            this.socket.onclose = (e) => {
+                console.log('WebSocket disconnected:', e.code, e.reason);
+                this.isConnected = false;
+                
+                if (!e.wasClean) {
+                    this.handleReconnect();
+                }
+            };
+
+            this.socket.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                this.isConnected = false;
+            };
+
+        } catch (error) {
+            console.error('WebSocket connection failed:', error);
+            this.isConnected = false;
+            this.handleReconnect();
+        }
+    }
+
+    handleMessage(data) {
+        switch(data.type) {
+            case 'chat_message':
+                this.addMessageToChat(data.message);
+                break;
+            case 'typing':
+                this.showTypingIndicator(data);
+                break;
+            case 'chat_history':
+                this.loadChatHistory(data.messages);
+                break;
+            case 'status_update':
+                this.updateUserStatus(data);
+                break;
+            default:
+                console.log('Unknown message type:', data.type);
+        }
+    }
+
+    sendMessage(message) {
+        if (this.isConnected && this.socket.readyState === WebSocket.OPEN) {
+            try {
+                this.socket.send(JSON.stringify({
+                    type: 'chat_message',
+                    message: message
+                }));
+                return true;
+            } catch (error) {
+                console.error('Error sending message:', error);
+                this.pendingMessages.push(message);
+                return false;
+            }
+        } else {
+            // Сохраняем сообщение для отправки позже
+            this.pendingMessages.push(message);
+            console.log('Message queued, waiting for connection...');
+            this.showReconnectButton();
+            return false;
+        }
+    }
+
+    sendPendingMessages() {
+        while (this.pendingMessages.length > 0) {
+            const message = this.pendingMessages.shift();
+            if (this.isConnected && this.socket.readyState === WebSocket.OPEN) {
+                this.socket.send(JSON.stringify({
+                    type: 'chat_message',
+                    message: message
+                }));
+            } else {
+                // Если соединение снова потеряно, возвращаем сообщение в очередь
+                this.pendingMessages.unshift(message);
+                break;
+            }
+        }
+    }
+
+    sendTypingIndicator(isTyping) {
+        if (this.isConnected && this.socket.readyState === WebSocket.OPEN) {
+            try {
+                this.socket.send(JSON.stringify({
+                    type: 'typing',
+                    is_typing: isTyping
+                }));
+            } catch (error) {
+                console.error('Error sending typing indicator:', error);
+            }
+        }
+    }
+
+    handleReconnect() {
+        if (this.reconnectAttempts < this.maxReconnectAttempts) {
+            this.reconnectAttempts++;
+            const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
+            
+            console.log(`Attempting to reconnect in ${delay}ms... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
+            this.showNotification(`Переподключение... Попытка ${this.reconnectAttempts}/${this.maxReconnectAttempts}`, 'info');
+            
+            setTimeout(() => {
+                this.connect();
+            }, delay);
+        } else {
+            console.error('Max reconnection attempts reached');
+            this.showNotification('Не удалось подключиться к серверу. Обновите страницу.', 'error');
+            this.showReconnectButton();
+        }
+    }
+
+    showReconnectButton() {
+        const btn = document.getElementById('reconnectBtn');
+        if (btn) {
+            btn.classList.add('visible');
+        }
+    }
+
+    hideReconnectButton() {
+        const btn = document.getElementById('reconnectBtn');
+        if (btn) {
+            btn.classList.remove('visible');
+        }
+    }
+
+    showNotification(message, type = 'info') {
+        // Удаляем старые уведомления
+        const oldNotifications = document.querySelectorAll('.notification');
+        oldNotifications.forEach(notif => {
+            if (notif.parentNode) {
+                notif.parentNode.removeChild(notif);
+            }
+        });
+
+        // Создаем новое уведомление
+        const notification = document.createElement('div');
+        notification.className = `notification ${type}`;
+        notification.innerHTML = `
+            <i class="fas fa-${type === 'error' ? 'exclamation-triangle' : type === 'success' ? 'check-circle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Автоматически скрываем через 5 секунд
+        setTimeout(() => {
+            notification.style.opacity = '0';
+            notification.style.transition = 'opacity 0.3s ease';
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 300);
+        }, 5000);
+    }
+
+    addMessageToChat(messageData) {
+        const messagesContainer = document.getElementById('messagesContainer');
+        const messageElement = this.createMessageElement(messageData);
+        messagesContainer.appendChild(messageElement);
+        this.scrollToBottom();
+        this.hideEmptyState();
+        
+        // Удаляем временное сообщение если есть
+        const tempMessage = document.querySelector(`[data-message-id="temp-"]`);
+        if (tempMessage) {
+            tempMessage.remove();
+        }
+    }
+
+    createMessageElement(message) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message message-incoming`;
+        messageDiv.setAttribute('data-message-id', message.id);
+        
+        messageDiv.innerHTML = `
+            <div class="message-avatar">
+                <img src="${message.sender_avatar}" alt="${this.escapeHtml(message.sender)}" 
+                     onerror="this.src='/static/images/default_avatar.png'">
+            </div>
+            <div class="message-content">
+                <div class="message-sender">${this.escapeHtml(message.sender)}</div>
+                <div class="message-bubble">
+                    ${message.text ? `<div class="message-text">${this.escapeHtml(message.text)}</div>` : ''}
+                    <div class="message-time">
+                        ${this.escapeHtml(message.timestamp)}
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        return messageDiv;
+    }
+
+    showTypingIndicator(data) {
+        const typingIndicator = document.getElementById('typingIndicator');
+        if (data.is_typing) {
+            typingIndicator.style.display = 'block';
+            typingIndicator.textContent = `${data.username} печатает...`;
+            
+            clearTimeout(this.typingTimeout);
+            this.typingTimeout = setTimeout(() => {
+                typingIndicator.style.display = 'none';
+            }, 3000);
+        } else {
+            typingIndicator.style.display = 'none';
+        }
+    }
+
+    loadChatHistory(messages) {
+        const messagesContainer = document.getElementById('messagesContainer');
+        messagesContainer.innerHTML = '';
+        
+        messages.forEach(message => {
+            this.addMessageToChat(message);
+        });
+        
+        if (messages.length === 0) {
+            this.showEmptyState();
+        }
+    }
+
+    updateUserStatus(data) {
+        const userStatus = document.getElementById('userStatus');
+        const modalUserStatus = document.getElementById('modalUserStatus');
+        
+        if (data.is_online) {
+            if (userStatus) {
+                userStatus.innerHTML = '<span class="status-online">🟢 онлайн</span>';
+            }
+            if (modalUserStatus) {
+                modalUserStatus.innerHTML = '🟢 онлайн';
+                modalUserStatus.className = 'status-online';
+            }
+        } else {
+            const lastSeen = data.last_seen ? new Date(data.last_seen).toLocaleTimeString('ru-RU') : 'только что';
+            if (userStatus) {
+                userStatus.innerHTML = `<span class="status-offline">⚫ был(а) ${lastSeen} назад</span>`;
+            }
+            if (modalUserStatus) {
+                modalUserStatus.innerHTML = `⚫ был(а) ${lastSeen} назад`;
+                modalUserStatus.className = 'status-offline';
+            }
+        }
+    }
+
+    scrollToBottom() {
+        const container = document.getElementById('messagesContainer');
+        if (container) {
+            container.scrollTop = container.scrollHeight;
+        }
+    }
+
+    hideEmptyState() {
+        const emptyState = document.querySelector('.no-messages');
+        if (emptyState) {
+            emptyState.remove();
+        }
+    }
+
+    showEmptyState() {
+        const messagesContainer = document.getElementById('messagesContainer');
+        if (messagesContainer && !messagesContainer.querySelector('.no-messages')) {
+            messagesContainer.innerHTML = `
+                <div class="no-messages">
+                    <i class="fas fa-comments"></i>
+                    <p>Начните общение — отправьте первое сообщение!</p>
+                </div>
+            `;
+        }
+    }
+
+    escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    disconnect() {
+        if (this.socket) {
+            this.socket.close();
+        }
+        if (this.reconnectInterval) {
+            clearInterval(this.reconnectInterval);
+        }
+    }
+}
+
+// Глобальная переменная для доступа к менеджеру WebSocket
+let wsManager;
+
+document.addEventListener('DOMContentLoaded', function() {
+    const chatId = {{ chat.id }};
+    wsManager = new WebSocketManager(chatId);
+    wsManager.connect();
+
+    // Создаем кнопку переподключения
+    const reconnectBtn = document.createElement('button');
+    reconnectBtn.id = 'reconnectBtn';
+    reconnectBtn.className = 'reconnect-btn';
+    reconnectBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+    reconnectBtn.title = 'Переподключиться';
+    reconnectBtn.addEventListener('click', function() {
+        wsManager.connect();
+    });
+    document.body.appendChild(reconnectBtn);
+
+    // Обработчик отправки сообщения
+    const messageForm = document.getElementById('messageForm');
+    const messageInput = document.getElementById('id_text');
+
+    if (messageForm && messageInput) {
+        messageForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const message = messageInput.value.trim();
+            
+            if (message) {
+                const sent = wsManager.sendMessage(message);
+                
+                if (sent) {
+                    // Сообщение отправлено через WebSocket
+                    messageInput.value = '';
+                    wsManager.sendTypingIndicator(false);
+                } else {
+                    // WebSocket не подключен, используем обычную форму
+                    messageForm.submit();
+                }
+            }
+        });
+    }
+
+    // Индикатор набора сообщения
+    let typingTimer;
+    if (messageInput) {
+        messageInput.addEventListener('input', function() {
+            if (this.value.trim()) {
+                wsManager.sendTypingIndicator(true);
+                
+                clearTimeout(typingTimer);
+                typingTimer = setTimeout(() => {
+                    wsManager.sendTypingIndicator(false);
+                }, 1000);
+            }
+        });
+    }
+
+    // Обработчики модальных окон
+    const userInfoBtn = document.getElementById('userInfoBtn');
+    const userInfoModal = document.getElementById('userInfoModal');
+    const closeUserInfoModal = document.getElementById('closeUserInfoModal');
+    const fileModal = document.getElementById('fileModal');
+    const closeFileModal = document.getElementById('closeFileModal');
+    
+    if (userInfoBtn && userInfoModal) {
+        userInfoBtn.addEventListener('click', function() {
+            userInfoModal.style.display = 'flex';
+        });
+    }
+    
+    if (closeUserInfoModal && userInfoModal) {
+        closeUserInfoModal.addEventListener('click', function() {
+            userInfoModal.style.display = 'none';
+        });
+    }
+    
+    if (closeFileModal && fileModal) {
+        closeFileModal.addEventListener('click', function() {
+            fileModal.style.display = 'none';
+        });
+    }
+    
+    [userInfoModal, fileModal].forEach(modal => {
+        if (modal) {
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        }
+    });
+
+    // Обработчик прикрепления файла
+    const attachBtn = document.getElementById('attachBtn');
+    const fileInput = document.getElementById('id_file');
+    const filePreviewArea = document.getElementById('filePreviewArea');
+    const fileName = document.getElementById('fileName');
+    const removeFileBtn = document.getElementById('removeFileBtn');
+    
+    if (attachBtn && fileInput) {
+        attachBtn.addEventListener('click', function() {
+            fileInput.click();
+        });
+    }
+    
+    if (fileInput && filePreviewArea && fileName) {
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) {
+                const file = this.files[0];
+                fileName.textContent = file.name;
+                filePreviewArea.style.display = 'block';
+            }
+        });
+    }
+    
+    if (removeFileBtn && fileInput && filePreviewArea) {
+        removeFileBtn.addEventListener('click', function() {
+            fileInput.value = '';
+            filePreviewArea.style.display = 'none';
+        });
+    }
+
+    // Очистка при закрытии страницы
+    window.addEventListener('beforeunload', function() {
+        if (wsManager) {
+            wsManager.disconnect();
+        }
+    });
+});
+
+// Глобальная функция для открытия модального окна с файлом
+function openFileModal(fileUrl) {
+    const fileModal = document.getElementById('fileModal');
+    const modalImage = document.getElementById('modalImage');
+    if (fileModal && modalImage) {
+        modalImage.src = fileUrl;
+        fileModal.style.display = 'flex';
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-users"></i> Создание группы</h2>
+    </div>
+    
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="id_name" class="form-label">
+                    <i class="fas fa-heading"></i> Название группы:
+                </label>
+                {{ form.name }}
+                {% if form.name.errors %}
+                    <div class="error">{{ form.name.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_description" class="form-label">
+                    <i class="fas fa-file-alt"></i> Описание (необязательно):
+                </label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                    <div class="error">{{ form.description.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_visibility" class="form-label">
+                    <i class="fas fa-eye"></i> Видимость группы:
+                </label>
+                {{ form.visibility }}
+                <small class="form-hint">
+                    <strong>Публичный</strong> - виден в поиске<br>
+                    <strong>Приватный</strong> - только по приглашению<br>
+                    <strong>Только по приглашению</strong> - скрытый чат
+                </small>
+                {% if form.visibility.errors %}
+                    <div class="error">{{ form.visibility.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_members" class="form-label">
+                    <i class="fas fa-user-plus"></i> Добавить участников (необязательно):
+                </label>
+                {{ form.members }}
+                <small class="form-hint">Удерживайте Ctrl для выбора нескольких пользователей</small>
+                {% if form.members.errors %}
+                    <div class="error">{{ form.members.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Создать группу
+                </button>
+                <a href="{% url 'chats' %}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Отмена
+                </a>
+            </div>
+        </form>
+        
+        <div class="info-box">
+            <h4><i class="fas fa-info-circle"></i> Информация о группах:</h4>
+            <ul>
+                <li>Максимум <strong>2 администратора</strong> в группе</li>
+                <li>Создатель может назначать одного дополнительного администратора</li>
+                <li>Администраторы могут управлять участниками</li>
+                <li>Создатель может передать права другому участнику</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<style>
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    margin: 2rem 0;
+}
+
+.info-box {
+    background: var(--surface-color);
+    padding: 1.5rem;
+    border-radius: 12px;
+    border-left: 4px solid var(--primary-color);
+    margin-top: 2rem;
+}
+
+.info-box h4 {
+    margin-bottom: 1rem;
+    color: var(--primary-light);
+}
+
+.info-box ul {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
+.info-box li {
+    margin-bottom: 0.5rem;
+    color: var(--text-secondary);
+}
+
+.form-hint {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+    display: block;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,222 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-broadcast-tower"></i> Открытые каналы</h2>
+    </div>
+    
+    <div class="card-body">
+        {% if public_channels %}
+            <div class="channels-grid">
+                {% for channel in public_channels %}
+                    <div class="channel-card">
+                        <div class="channel-avatar">
+                            {% if channel.avatar %}
+                                <img src="{{ channel.avatar.url }}" alt="{{ channel.name }}">
+                            {% else %}
+                                <div class="avatar-fallback">
+                                    <i class="fas fa-broadcast-tower"></i>
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="channel-info">
+                            <h3 class="channel-name">{{ channel.name }}</h3>
+                            {% if channel.description %}
+                                <p class="channel-description">{{ channel.description }}</p>
+                            {% endif %}
+                            
+                            <div class="channel-meta">
+                                <span class="members-count">
+                                    <i class="fas fa-users"></i> {{ channel.members.count }} участников
+                                </span>
+                                <span class="creator">
+                                    Создатель: {{ channel.created_by.get_display_name }}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="channel-actions">
+                            {% if user in channel.members.all %}
+                                <a href="{% url 'chat_detail' channel.id %}" class="btn btn-primary">
+                                    <i class="fas fa-comments"></i> Перейти
+                                </a>
+                            {% else %}
+                                <a href="{% url 'join_chat' channel.invite_link %}" class="btn btn-success">
+                                    <i class="fas fa-plus"></i> Присоединиться
+                                </a>
+                            {% endif %}
+                            
+                            {% if channel.qr_code %}
+                                <button type="button" class="btn btn-outline" onclick="showQRCode('{{ channel.qr_code.url }}', '{{ channel.name }}')">
+                                    <i class="fas fa-qrcode"></i> QR
+                                </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-broadcast-tower"></i>
+                <h3>Публичные каналы не найдены</h3>
+                <p>Будьте первым - создайте свой канал!</p>
+                <a href="{% url 'create_channel' %}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Создать канал
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Модальное окно для QR кода -->
+<div class="modal-overlay" id="qrModal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="qrModalTitle">QR код канала</h3>
+            <button class="close-btn" onclick="closeQRModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body" style="text-align: center;">
+            <img id="qrCodeImage" src="" alt="QR код" style="max-width: 300px; max-height: 300px;">
+            <p style="margin-top: 1rem; color: var(--text-secondary);">
+                Отсканируйте QR код для быстрого присоединения к каналу
+            </p>
+        </div>
+    </div>
+</div>
+
+<style>
+.channels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 1.5rem;
+}
+
+.channel-card {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    transition: all 0.3s ease;
+}
+
+.channel-card:hover {
+    border-color: var(--primary-light);
+    box-shadow: 0 4px 12px var(--shadow-color);
+    transform: translateY(-2px);
+}
+
+.channel-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+    border: 3px solid var(--primary-light);
+}
+
+.channel-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+    color: white;
+    font-size: 2rem;
+}
+
+.channel-name {
+    margin: 0 0 0.5rem 0;
+    color: var(--text-primary);
+    font-size: 1.2rem;
+}
+
+.channel-description {
+    color: var(--text-secondary);
+    margin-bottom: 1rem;
+    line-height: 1.4;
+}
+
+.channel-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.channel-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: auto;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-secondary);
+}
+
+.empty-state i {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+
+.empty-state p {
+    margin-bottom: 2rem;
+}
+
+@media (max-width: 768px) {
+    .channels-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .channel-card {
+        padding: 1rem;
+    }
+}
+</style>
+
+<script>
+function showQRCode(qrUrl, channelName) {
+    const modal = document.getElementById('qrModal');
+    const qrImage = document.getElementById('qrCodeImage');
+    const title = document.getElementById('qrModalTitle');
+    
+    qrImage.src = qrUrl;
+    title.textContent = `QR код: ${channelName}`;
+    modal.style.display = 'flex';
+}
+
+function closeQRModal() {
+    const modal = document.getElementById('qrModal');
+    modal.style.display = 'none';
+}
+
+// Закрытие модального окна по клику на overlay
+document.getElementById('qrModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeQRModal();
+    }
+});
+</script>
+{% endblock %}

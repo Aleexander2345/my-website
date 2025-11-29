@@ -1,0 +1,23 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card" style="max-width: 400px; margin: 0 auto;">
+    <h2 style="text-align: center;">Завершение регистрации</h2>
+    
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="telegram_username">Telegram Username (опционально):</label>
+            <input type="text" name="telegram_username" class="form-control" placeholder="username" 
+                   pattern="[a-zA-Z][a-zA-Z0-9_]*" title="Только латинские буквы, цифры и подчеркивания">
+            <small style="color: #666;">Можно изменить позже в настройках профиля</small>
+        </div>
+        
+        <button type="submit" class="btn" style="width: 100%; margin-top: 1rem;">Продолжить</button>
+    </form>
+    
+    <div style="text-align: center; margin-top: 1rem;">
+        <a href="{% url 'chats' %}">Пропустить</a>
+    </div>
+</div>
+{% endblock %}

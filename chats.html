@@ -1,0 +1,575 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-comment-dots"></i> Мои чаты</h2>
+    </div>
+    
+    <div class="card-body">
+        <!-- Фильтры и поиск -->
+        <div class="chats-filters">
+            <div class="filter-group">
+                <label><i class="fas fa-filter"></i> Тип чата:</label>
+                <select class="form-control" id="chatTypeFilter">
+                    <option value="all" {% if current_filters.type == 'all' %}selected{% endif %}>Все чаты</option>
+                    <option value="direct" {% if current_filters.type == 'direct' %}selected{% endif %}>Только чаты</option>
+                    <option value="group" {% if current_filters.type == 'group' %}selected{% endif %}>Только группы</option>
+                    <option value="channel" {% if current_filters.type == 'channel' %}selected{% endif %}>Только каналы</option>
+                    <option value="direct_group" {% if current_filters.type == 'direct_group' %}selected{% endif %}>Чаты и группы</option>
+                    <option value="direct_channel" {% if current_filters.type == 'direct_channel' %}selected{% endif %}>Чаты и каналы</option>
+                    <option value="group_channel" {% if current_filters.type == 'group_channel' %}selected{% endif %}>Группы и каналы</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label><i class="fas fa-clock"></i> Время:</label>
+                <select class="form-control" id="timeFilter">
+                    <option value="any" {% if current_filters.time == 'any' %}selected{% endif %}>Любое время</option>
+                    <option value="today" {% if current_filters.time == 'today' %}selected{% endif %}>Сегодня</option>
+                    <option value="week" {% if current_filters.time == 'week' %}selected{% endif %}>За неделю</option>
+                    <option value="month" {% if current_filters.time == 'month' %}selected{% endif %}>За месяц</option>
+                </select>
+            </div>
+            
+            <div class="filter-actions">
+                <button class="btn btn-primary" id="applyFilters">
+                    <i class="fas fa-filter"></i> Применить
+                </button>
+                <a href="{% url 'chats' %}" class="btn btn-secondary">
+                    <i class="fas fa-redo"></i> Сбросить
+                </a>
+                <label class="archive-toggle">
+                    <input type="checkbox" id="showArchived" {% if current_filters.archived %}checked{% endif %}>
+                    <span>Показать архив</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Действия с чатами -->
+        <div class="chats-actions">
+            <button class="btn btn-outline" id="selectMultiple">
+                <i class="fas fa-check-square"></i> Выбрать несколько
+            </button>
+            <div class="selection-actions" style="display: none;">
+                <button class="btn btn-warning" id="archiveSelected">
+                    <i class="fas fa-archive"></i> В архив
+                </button>
+                <button class="btn btn-outline" id="cancelSelection">
+                    <i class="fas fa-times"></i> Отмена
+                </button>
+            </div>
+        </div>
+
+        {% if chats_with_names %}
+            <div class="chats-list">
+                {% for chat_data in chats_with_names %}
+                    <div class="chat-card {% if chat_data.is_pinned %}pinned-chat{% endif %}">
+                        {% if chat_data.is_pinned %}
+                            <div class="pinned-indicator" title="Закрепленный чат">
+                                <i class="fas fa-thumbtack"></i>
+                            </div>
+                        {% endif %}
+                        
+                        <input type="checkbox" class="chat-checkbox" value="{{ chat_data.chat.id }}" style="display: none;">
+                        
+                        <a href="{% url 'chat_detail' chat_data.chat.id %}" class="chat-link">
+                            <div class="chat-avatar">
+                                {% if chat_data.avatar_url %}
+                                    <img src="{{ chat_data.avatar_url }}" alt="{{ chat_data.display_name }}" 
+                                         onerror="this.src='/static/avatars/default.png'">
+                                {% else %}
+                                    <div class="avatar-fallback">
+                                        <i class="fas fa-{% if chat_data.chat.chat_type == 'channel' %}broadcast-tower{% elif chat_data.chat.chat_type == 'group' %}users{% else %}user{% endif %}"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="chat-info">
+                                <div class="chat-header">
+                                    <div class="chat-name">
+                                        <strong>{{ chat_data.display_name }}</strong>
+                                        <span class="chat-type-badge {{ chat_data.chat.chat_type }}-badge">
+                                            {% if chat_data.chat.chat_type == 'channel' %}
+                                                <i class="fas fa-broadcast-tower"></i> Канал
+                                            {% elif chat_data.chat.chat_type == 'group' %}
+                                                <i class="fas fa-users"></i> Группа
+                                            {% else %}
+                                                <i class="fas fa-user"></i> Чат
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                    <div class="chat-meta">
+                                        <div class="chat-time">
+                                            {% if chat_data.last_message %}
+                                                {{ chat_data.last_message.timestamp|date:"H:i" }}
+                                            {% else %}
+                                                {{ chat_data.chat.created_at|date:"H:i" }}
+                                            {% endif %}
+                                        </div>
+                                        {% if chat_data.unread_count > 0 %}
+                                            <div class="unread-badge">
+                                                {{ chat_data.unread_count }}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                
+                                {% if chat_data.last_message %}
+                                    <div class="last-message">
+                                        {% if chat_data.last_message.sender == user %}
+                                            <span class="you-label">Вы:</span>
+                                        {% endif %}
+                                        {{ chat_data.last_message.text|truncatechars:50 }}
+                                    </div>
+                                {% else %}
+                                    <div class="last-message">
+                                        Начните общение
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </a>
+                        
+                        <div class="chat-context-menu">
+                            <button class="btn-icon context-btn" data-chat-id="{{ chat_data.chat.id }}">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </button>
+                            <div class="context-menu" style="display: none;">
+                                <a href="{% url 'toggle_chat_pin' chat_data.chat.id %}" class="context-item">
+                                    <i class="fas fa-thumbtack"></i>
+                                    {% if chat_data.is_pinned %}Открепить{% else %}Закрепить{% endif %}
+                                </a>
+                                <a href="{% url 'toggle_chat_archive' chat_data.chat.id %}" class="context-item">
+                                    <i class="fas fa-archive"></i>
+                                    В архив
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-comments"></i>
+                <h3>Чаты не найдены</h3>
+                <p>Начните общение с кем-нибудь, и чаты появятся здесь.</p>
+                <div class="empty-actions">
+                    <a href="{% url 'search_users' %}" class="btn btn-primary">
+                        <i class="fas fa-search"></i> Найти пользователей
+                    </a>
+                    <a href="{% url 'create_group' %}" class="btn btn-secondary">
+                        <i class="fas fa-users"></i> Создать группу
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.chats-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    background: var(--surface-color);
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    align-items: end;
+}
+
+.filter-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.filter-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.archive-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.chats-actions {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    background: var(--surface-color);
+    border-radius: 12px;
+}
+
+.selection-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.pinned-chat {
+    border-left: 4px solid var(--warning-color);
+    background: var(--surface-color);
+}
+
+.pinned-indicator {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    color: var(--warning-color);
+    font-size: 0.8rem;
+}
+
+.chat-type-badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    margin-left: 0.5rem;
+}
+
+.channel-badge {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+}
+
+.group-badge {
+    background: linear-gradient(135deg, #f093fb, #f5576c);
+    color: white;
+}
+
+.direct-badge {
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    color: white;
+}
+
+.chat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+}
+
+.chat-name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.chat-context-menu {
+    position: relative;
+}
+
+.context-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    padding: 0.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.context-btn:hover {
+    background: var(--surface-color);
+}
+
+.context-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px var(--shadow-color);
+    z-index: 100;
+    min-width: 150px;
+}
+
+.context-item {
+    display: block;
+    padding: 0.75rem 1rem;
+    color: var(--text-primary);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border-color);
+    transition: background 0.3s ease;
+}
+
+.context-item:last-child {
+    border-bottom: none;
+}
+
+.context-item:hover {
+    background: var(--surface-color);
+}
+
+.empty-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .chats-filters {
+        grid-template-columns: 1fr;
+    }
+    
+    .chat-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+    
+    .chat-meta {
+        align-self: flex-end;
+    }
+    
+    .empty-actions {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    .empty-actions .btn {
+        width: 200px;
+    }
+}
+
+/* Существующие стили чатов */
+.chats-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.chat-card {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    transition: all 0.3s ease;
+    text-decoration: none;
+    color: var(--text-primary);
+    gap: 1rem;
+    position: relative;
+}
+
+.chat-card:hover {
+    border-color: var(--primary-light);
+    box-shadow: 0 4px 12px var(--shadow-color);
+    transform: translateY(-2px);
+}
+
+.chat-link {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-grow: 1;
+    text-decoration: none;
+    color: inherit;
+}
+
+.chat-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 2px solid var(--primary-light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-color);
+}
+
+.chat-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+    color: white;
+    font-size: 1.2rem;
+}
+
+.chat-info {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.last-message {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.you-label {
+    color: var(--primary-light);
+    font-weight: 500;
+}
+
+.chat-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.chat-time {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.unread-badge {
+    background: var(--primary-color);
+    color: white;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-secondary);
+}
+
+.empty-state i {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+    color: var(--text-secondary);
+}
+
+.empty-state h3 {
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+    font-size: 1.5rem;
+}
+
+.empty-state p {
+    margin-bottom: 2rem;
+    color: var(--text-secondary);
+    font-size: 1rem;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Фильтры
+    const typeFilter = document.getElementById('chatTypeFilter');
+    const timeFilter = document.getElementById('timeFilter');
+    const showArchived = document.getElementById('showArchived');
+    const applyBtn = document.getElementById('applyFilters');
+    
+    applyBtn.addEventListener('click', function() {
+        const params = new URLSearchParams();
+        if (typeFilter.value !== 'all') params.set('type', typeFilter.value);
+        if (timeFilter.value !== 'any') params.set('time', timeFilter.value);
+        if (showArchived.checked) params.set('archived', 'true');
+        
+        window.location.href = '{% url "chats" %}' + (params.toString() ? '?' + params.toString() : '');
+    });
+    
+    // Выбор нескольких чатов
+    const selectBtn = document.getElementById('selectMultiple');
+    const cancelBtn = document.getElementById('cancelSelection');
+    const archiveSelectedBtn = document.getElementById('archiveSelected');
+    const selectionActions = document.querySelector('.selection-actions');
+    const checkboxes = document.querySelectorAll('.chat-checkbox');
+    
+    selectBtn.addEventListener('click', function() {
+        selectBtn.style.display = 'none';
+        selectionActions.style.display = 'flex';
+        checkboxes.forEach(cb => cb.style.display = 'block');
+    });
+    
+    cancelBtn.addEventListener('click', function() {
+        selectBtn.style.display = 'block';
+        selectionActions.style.display = 'none';
+        checkboxes.forEach(cb => {
+            cb.style.display = 'none';
+            cb.checked = false;
+        });
+    });
+    
+    archiveSelectedBtn.addEventListener('click', function() {
+        const selectedChats = Array.from(checkboxes).filter(cb => cb.checked);
+        if (selectedChats.length === 0) {
+            alert('Выберите чаты для архивации');
+            return;
+        }
+        
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = "{% url 'archive_multiple_chats' %}";
+        
+        const csrf = document.createElement('input');
+        csrf.type = 'hidden';
+        csrf.name = 'csrfmiddlewaretoken';
+        csrf.value = '{{ csrf_token }}';
+        form.appendChild(csrf);
+        
+        selectedChats.forEach(chat => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'chat_ids';
+            input.value = chat.value;
+            form.appendChild(input);
+        });
+        
+        document.body.appendChild(form);
+        form.submit();
+    });
+    
+    // Контекстное меню
+    const contextBtns = document.querySelectorAll('.context-btn');
+    contextBtns.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const menu = this.nextElementSibling;
+            const isVisible = menu.style.display === 'block';
+            
+            // Закрываем все меню
+            document.querySelectorAll('.context-menu').forEach(m => m.style.display = 'none');
+            
+            // Открываем/закрываем текущее
+            menu.style.display = isVisible ? 'none' : 'block';
+        });
+    });
+    
+    // Закрытие меню при клике вне
+    document.addEventListener('click', function() {
+        document.querySelectorAll('.context-menu').forEach(menu => {
+            menu.style.display = 'none';
+        });
+    });
+});
+</script>
+{% endblock %}

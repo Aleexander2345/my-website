@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card">
+    <h1>Добро пожаловать в MyMessenger!</h1>
+    {% if not user.is_authenticated %}
+        <p><a href="{% url 'register' %}" class="btn">Начать общение</a></p>
+    {% else %}
+        <p><a href="{% url 'chats' %}" class="btn">Перейти к чатам</a></p>
+    {% endif %}
+</div>
+{% endblock %}

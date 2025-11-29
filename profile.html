@@ -1,0 +1,686 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-user-cog"></i> Мой профиль</h2>
+    </div>
+    
+    <div class="card-body">
+        <!-- Аватар и основная информация -->
+        <div class="profile-header">
+            <div class="avatar-section">
+                <div class="avatar-container" onclick="document.getElementById('avatarInput').click()">
+                    {% if user.avatar %}
+                        <img src="{{ user.avatar.url }}" alt="Аватар" class="profile-avatar" id="profileAvatar">
+                    {% else %}
+                        <div class="avatar-fallback" id="avatarFallback">
+                            <i class="fas fa-user"></i>
+                        </div>
+                    {% endif %}
+                    <div class="avatar-overlay">
+                        <i class="fas fa-camera"></i>
+                    </div>
+                </div>
+                <input type="file" id="avatarInput" name="avatar" accept="image/*" style="display: none;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('avatarInput').click()">
+                    <i class="fas fa-edit"></i> Сменить аватар
+                </button>
+            </div>
+            
+            <div class="profile-info">
+                <h3 class="profile-name">{{ user.get_display_name }}</h3>
+                <div class="status-info">
+                    <span class="status {% if user.is_online %}online{% else %}offline{% endif %}">
+                        {% if user.is_online %}🟢 Онлайн{% else %}⚫ Был(а) в сети {{ user.last_seen|timesince }} назад{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модальное окно обрезки аватара -->
+        <div class="modal-overlay" id="cropModal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Обрезка аватара</h3>
+                    <button type="button" class="close-btn" onclick="closeCropModal()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="crop-container">
+                        <img id="cropImage" src="" alt="Обрезка">
+                    </div>
+                    <div class="crop-controls">
+                        <button type="button" class="btn btn-secondary" onclick="closeCropModal()">
+                            <i class="fas fa-times"></i> Отмена
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="saveCroppedAvatar()">
+                            <i class="fas fa-crop"></i> Сохранить обрезку
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Основная информация -->
+        <div class="profile-section">
+            <h3 class="section-title">
+                <i class="fas fa-id-card"></i> Основная информация
+            </h3>
+            <div class="info-grid">
+                <div class="info-item">
+                    <label><i class="fas fa-fingerprint"></i> ID:</label>
+                    <div class="info-value">{{ user.user_id }}</div>
+                </div>
+                <div class="info-item">
+                    <label><i class="fas fa-phone"></i> Номер телефона:</label>
+                    <div class="info-value">{{ user.phone_number }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Форма обновления профиля -->
+        <form method="post" class="profile-form" enctype="multipart/form-data" id="profileForm">
+            {% csrf_token %}
+            <input type="hidden" name="update_profile" value="true">
+            <input type="hidden" name="avatar" id="hiddenAvatarInput">
+            
+            <h3 class="section-title">
+                <i class="fas fa-edit"></i> Настройки профиля
+            </h3>
+            
+            <div class="form-group">
+                <label for="id_telegram_username" class="form-label">
+                    <i class="fas fa-at"></i> Telegram Username:
+                </label>
+                {{ form.telegram_username }}
+                <small class="form-hint">Только латинские буквы, цифры и подчеркивания. Начинается с буквы.</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="id_bio" class="form-label">
+                    <i class="fas fa-info-circle"></i> О себе:
+                </label>
+                {{ form.bio }}
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">
+                    <i class="fas fa-shield-alt"></i> Настройки приватности:
+                </label>
+                <div class="privacy-settings">
+                    <div class="checkbox-group">
+                        {{ form.hide_phone_number }}
+                        <label for="id_hide_phone_number">Скрыть номер телефона от других пользователей</label>
+                    </div>
+                    <div class="checkbox-group">
+                        {{ form.allow_file_sharing }}
+                        <label for="id_allow_file_sharing">Разрешить другим пользователям отправлять мне файлы</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_theme" class="form-label">
+                    <i class="fas fa-palette"></i> Тема оформления:
+                </label>
+                {{ form.theme }}
+            </div>
+            
+            <button type="submit" class="btn btn-primary" id="saveButton">
+                <i class="fas fa-save"></i> Сохранить изменения профиля
+            </button>
+        </form>
+
+        <!-- Смена пароля -->
+        <div class="security-section">
+            <h3 class="section-title">
+                <i class="fas fa-lock"></i> Безопасность
+            </h3>
+            
+            <form method="post" class="password-form">
+                {% csrf_token %}
+                <input type="hidden" name="change_password" value="true">
+                
+                <div class="form-group">
+                    <label for="id_old_password" class="form-label">Старый пароль:</label>
+                    {{ password_form.old_password }}
+                </div>
+                
+                <div class="form-group">
+                    <label for="id_new_password1" class="form-label">Новый пароль:</label>
+                    {{ password_form.new_password1 }}
+                </div>
+                
+                <div class="form-group">
+                    <label for="id_new_password2" class="form-label">Подтвердите новый пароль:</label>
+                    {{ password_form.new_password2 }}
+                </div>
+                
+                <button type="submit" class="btn btn-success">
+                    <i class="fas fa-key"></i> Сменить пароль
+                </button>
+            </form>
+        </div>
+
+        <!-- Важная информация -->
+        <div class="important-info">
+            <h4 class="info-title">
+                <i class="fas fa-info-circle"></i> Важная информация:
+            </h4>
+            <div class="info-grid">
+                <div class="info-item">
+                    <label><i class="fas fa-fingerprint"></i> Ваш уникальный ID:</label>
+                    <div class="id-display">{{ user.user_id }}</div>
+                </div>
+                <div class="info-item">
+                    <label><i class="fas fa-share-alt"></i> Поделиться:</label>
+                    <p>Делитесь своим ID или username с друзьями, чтобы они могли вас найти!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ссылка на управление контактами -->
+        <div class="actions-section">
+            <a href="{% url 'contacts' %}" class="btn btn-secondary">
+                <i class="fas fa-address-book"></i> Управление контакты
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+.profile-header {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    background: var(--surface-color);
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+}
+
+.avatar-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+.avatar-container {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: 3px solid var(--primary-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-color);
+}
+
+.avatar-container:hover .avatar-overlay {
+    opacity: 1;
+}
+
+.profile-avatar {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-color));
+    color: white;
+    font-size: 3rem;
+}
+
+.avatar-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.avatar-overlay i {
+    font-size: 1.5rem;
+}
+
+.profile-info {
+    flex: 1;
+}
+
+.profile-name {
+    margin: 0 0 0.5rem 0;
+    color: var(--text-primary);
+    font-size: 1.5rem;
+}
+
+.status-info {
+    margin-bottom: 1rem;
+}
+
+.status {
+    font-weight: 600;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+}
+
+.status.online {
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--success-color);
+    border: 1px solid var(--success-color);
+}
+
+.status.offline {
+    background: rgba(107, 114, 128, 0.1);
+    color: var(--text-secondary);
+    border: 1px solid var(--text-secondary);
+}
+
+.profile-section {
+    margin-bottom: 2rem;
+}
+
+.section-title {
+    color: var(--primary-light);
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.info-item label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.info-value {
+    background: var(--surface-color);
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-family: monospace;
+}
+
+.profile-form {
+    margin-bottom: 2rem;
+}
+
+.security-section {
+    background: var(--surface-color);
+    padding: 1.5rem;
+    border-radius: 10px;
+    margin-bottom: 2rem;
+    border: 1px solid var(--border-color);
+}
+
+.important-info {
+    background: var(--surface-color);
+    padding: 1.5rem;
+    border-radius: 10px;
+    border-left: 4px solid var(--primary-light);
+    margin-bottom: 2rem;
+}
+
+.info-title {
+    color: var(--primary-light);
+    margin-bottom: 1rem;
+}
+
+.id-display {
+    background: var(--card-bg);
+    padding: 0.5rem;
+    border-radius: 5px;
+    font-family: monospace;
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+}
+
+.actions-section {
+    text-align: center;
+}
+
+.form-hint {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+    display: block;
+}
+
+.privacy-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.checkbox-group input[type="checkbox"] {
+    margin: 0;
+}
+
+.checkbox-group label {
+    margin: 0;
+    font-weight: normal;
+    cursor: pointer;
+}
+
+.btn-outline {
+    background: transparent;
+    border: 1px solid var(--primary-color);
+    color: var(--primary-color);
+}
+
+.btn-outline:hover {
+    background: var(--primary-color);
+    color: white;
+}
+
+.btn-sm {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+}
+
+/* Модальное окно обрезки */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-content {
+    background: var(--card-bg);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 600px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.close-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 0.5rem;
+    border-radius: 8px;
+}
+
+.close-btn:hover {
+    background: var(--primary-color);
+    color: white;
+}
+
+.crop-container {
+    width: 100%;
+    height: 400px;
+    border: 2px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+    background: var(--surface-color);
+}
+
+.crop-container img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.crop-controls {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+    .profile-header {
+        flex-direction: column;
+        text-align: center;
+        gap: 1rem;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .avatar-container {
+        width: 100px;
+        height: 100px;
+    }
+    
+    .avatar-fallback {
+        font-size: 2.5rem;
+    }
+    
+    .crop-container {
+        height: 300px;
+    }
+    
+    .crop-controls {
+        flex-direction: column;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const avatarInput = document.getElementById('avatarInput');
+    const profileForm = document.getElementById('profileForm');
+    const saveButton = document.getElementById('saveButton');
+    const hiddenAvatarInput = document.getElementById('hiddenAvatarInput');
+    let croppedImageData = null;
+
+    // Обработчик выбора файла
+    avatarInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            // Проверка размера файла
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Размер аватара не должен превышать 5MB');
+                avatarInput.value = '';
+                return;
+            }
+
+            // Проверка типа файла
+            if (!file.type.startsWith('image/')) {
+                alert('Пожалуйста, выберите изображение');
+                avatarInput.value = '';
+                return;
+            }
+
+            // Показываем модальное окно обрезки
+            showCropModal(file);
+        }
+    });
+
+    // Показать модальное окно обрезки
+    function showCropModal(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const cropModal = document.getElementById('cropModal');
+            const cropImage = document.getElementById('cropImage');
+            
+            cropImage.src = e.target.result;
+            cropModal.style.display = 'flex';
+            
+            // Сохраняем оригинальное изображение для обрезки
+            croppedImageData = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // Закрыть модальное окно обрезки
+    window.closeCropModal = function() {
+        const cropModal = document.getElementById('cropModal');
+        cropModal.style.display = 'none';
+        avatarInput.value = '';
+        croppedImageData = null;
+    }
+
+    // Сохранить обрезанный аватар
+    window.saveCroppedAvatar = function() {
+        if (!croppedImageData) return;
+
+        // В реальном проекте здесь была бы сложная логика обрезки
+        // Для простоты используем оригинальное изображение
+        const cropImage = document.getElementById('cropImage');
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Создаем квадратное изображение 200x200
+        canvas.width = 200;
+        canvas.height = 200;
+        
+        // Рисуем изображение с обрезкой по центру
+        const img = new Image();
+        img.onload = function() {
+            // Вычисляем размеры для обрезки по центру
+            const size = Math.min(img.width, img.height);
+            const sx = (img.width - size) / 2;
+            const sy = (img.height - size) / 2;
+            
+            ctx.drawImage(img, sx, sy, size, size, 0, 0, 200, 200);
+            
+            // Конвертируем в base64 и сохраняем
+            const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            hiddenAvatarInput.value = croppedDataUrl;
+            
+            // Обновляем предпросмотр аватара
+            updateAvatarPreview(croppedDataUrl);
+            
+            // Закрываем модальное окно
+            closeCropModal();
+            
+            // Показываем уведомление
+            showNotification('Аватар готов к сохранению! Нажмите "Сохранить изменения профиля"', 'success');
+        };
+        img.src = croppedImageData;
+    }
+
+    // Обновить предпросмотр аватара
+    function updateAvatarPreview(dataUrl) {
+        const profileAvatar = document.getElementById('profileAvatar');
+        const avatarFallback = document.getElementById('avatarFallback');
+        
+        if (avatarFallback) {
+            avatarFallback.style.display = 'none';
+        }
+        
+        if (!profileAvatar) {
+            // Создаем элемент img если его нет
+            const avatarContainer = document.querySelector('.avatar-container');
+            const newAvatar = document.createElement('img');
+            newAvatar.id = 'profileAvatar';
+            newAvatar.className = 'profile-avatar';
+            newAvatar.src = dataUrl;
+            newAvatar.alt = 'Аватар';
+            avatarContainer.insertBefore(newAvatar, avatarContainer.firstChild);
+        } else {
+            profileAvatar.src = dataUrl;
+        }
+    }
+
+    // Показать уведомление
+    function showNotification(message, type) {
+        // Создаем элемент уведомления
+        const notification = document.createElement('div');
+        notification.className = `alert alert-${type}`;
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1001;
+            min-width: 300px;
+        `;
+        notification.innerHTML = `
+            <i class="fas fa-${type === 'success' ? 'check' : 'info'}-circle"></i>
+            ${message}
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Автоматически скрываем через 5 секунд
+        setTimeout(() => {
+            notification.remove();
+        }, 5000);
+    }
+
+    // Обработчик отправки формы - УБРАН AJAX ЗАПРОС
+    profileForm.addEventListener('submit', function(e) {
+        const saveButtonText = saveButton.innerHTML;
+        
+        // Показываем загрузку только если меняется аватар
+        if (hiddenAvatarInput.value) {
+            saveButton.disabled = true;
+            saveButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Сохранение аватара...';
+        } else {
+            saveButton.disabled = true;
+            saveButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Сохранение...';
+        }
+
+        // Форма отправится нормально через стандартный POST
+        // Не нужно предотвращать стандартное поведение
+    });
+
+    // Закрытие модального окна по клику на overlay
+    document.getElementById('cropModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeCropModal();
+        }
+    });
+});
+</script>
+{% endblock %}

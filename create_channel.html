@@ -1,0 +1,149 @@
+{% extends 'messenger/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-broadcast-tower"></i> Создание канала</h2>
+    </div>
+    
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="id_name" class="form-label">
+                    <i class="fas fa-heading"></i> Название канала:
+                </label>
+                {{ form.name }}
+                {% if form.name.errors %}
+                    <div class="error">{{ form.name.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_description" class="form-label">
+                    <i class="fas fa-file-alt"></i> Описание канала:
+                </label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                    <div class="error">{{ form.description.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_avatar" class="form-label">
+                    <i class="fas fa-image"></i> Аватар канала*:
+                </label>
+                {{ form.avatar }}
+                <small class="form-hint">Канал должен иметь уникальный аватар. Рекомендуемый размер: 256x256px</small>
+                {% if form.avatar.errors %}
+                    <div class="error">{{ form.avatar.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_visibility" class="form-label">
+                    <i class="fas fa-eye"></i> Видимость канала:
+                </label>
+                {{ form.visibility }}
+                <small class="form-hint">
+                    <strong>Публичный</strong> - виден в поиске и имеет QR-код<br>
+                    <strong>Приватный</strong> - только по приглашению<br>
+                    <strong>Только по приглашению</strong> - скрытый канал
+                </small>
+                {% if form.visibility.errors %}
+                    <div class="error">{{ form.visibility.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <div class="checkbox-group">
+                    {{ form.is_broadcast }}
+                    <label for="id_is_broadcast">
+                        <i class="fas fa-bullhorn"></i> Режим рассылки (только администраторы могут писать)
+                    </label>
+                </div>
+                <small class="form-hint">В режиме рассылки только администраторы могут отправлять сообщения</small>
+                {% if form.is_broadcast.errors %}
+                    <div class="error">{{ form.is_broadcast.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Создать канал
+                </button>
+                <a href="{% url 'chats' %}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Отмена
+                </a>
+            </div>
+        </form>
+        
+        <div class="info-box">
+            <h4><i class="fas fa-info-circle"></i> Особенности каналов:</h4>
+            <ul>
+                <li><strong>Обязательный аватар</strong> - каждый канал должен иметь уникальное изображение</li>
+                <li>Максимум <strong>5 администраторов</strong> включая создателя</li>
+                <li><strong>Уникальный QR-код</strong> - генерируется автоматически и не меняется</li>
+                <li><strong>Режим рассылки</strong> - только админы могут публиковать сообщения</li>
+                <li>Создатель может передать права другому участнику</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<style>
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    margin: 2rem 0;
+}
+
+.info-box {
+    background: var(--surface-color);
+    padding: 1.5rem;
+    border-radius: 12px;
+    border-left: 4px solid var(--primary-color);
+    margin-top: 2rem;
+}
+
+.info-box h4 {
+    margin-bottom: 1rem;
+    color: var(--primary-light);
+}
+
+.info-box ul {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
+.info-box li {
+    margin-bottom: 0.5rem;
+    color: var(--text-secondary);
+}
+
+.form-hint {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+    display: block;
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.checkbox-group input[type="checkbox"] {
+    margin: 0;
+}
+
+.checkbox-group label {
+    margin: 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+</style>
+{% endblock %}
